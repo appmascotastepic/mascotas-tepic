@@ -1,0 +1,776 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1"/>
+<title>Mascotas Extraviadas — Tepic</title>
+<meta name="theme-color" content="#4f46e5"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{--ind:#4f46e5;--ind2:#3730a3;--ind-light:#e0e7ff;--ind-pale:#eef2ff;--border:#e2e8f0;--bg:#f8f9ff;--text:#1e1b4b;--muted:#6b7280}
+html,body{height:100%;overflow:hidden;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text)}
+#root{display:flex;flex-direction:column;height:100vh;height:100dvh}
+header{background:var(--ind);color:#fff;padding:10px 14px;display:flex;align-items:center;gap:10px;flex-shrink:0}
+header h1{font-size:17px;font-weight:700}
+header p{font-size:11px;opacity:.8}
+nav{background:#fff;border-top:1px solid var(--border);display:flex;flex-shrink:0;padding-bottom:env(safe-area-inset-bottom,12px)}
+nav button{flex:1;padding:10px 2px 8px;border:none;background:none;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:1px;font-size:9px;color:var(--muted);font-weight:500;min-width:0}
+nav button .ico{font-size:19px}
+nav button.active{color:var(--ind)}
+#content{flex:1;overflow:hidden;position:relative}
+.screen{position:absolute;inset:0;display:none}
+.screen.active{display:block}
+
+/* MAPA */
+#map-screen.active{display:flex;flex-direction:column}
+#map-top{flex:1;position:relative;min-height:0}
+#map{position:absolute;inset:0}
+#map-bottom{height:42%;overflow:hidden;display:flex;flex-direction:column;border-top:1px solid var(--border);background:#fff}
+@media(min-width:601px){#map-screen.active{flex-direction:row}#map-top{flex:1;height:100%}#map-bottom{width:320px;height:100%;border-top:none;border-left:1px solid var(--border)}}
+
+.filters{padding:8px 10px;border-bottom:1px solid var(--border);display:flex;gap:6px;flex-wrap:wrap;flex-shrink:0;background:#fff}
+.fbtn{border:1px solid var(--border);background:#fff;border-radius:20px;padding:4px 10px;font-size:11px;cursor:pointer;display:flex;align-items:center;gap:4px;font-weight:500}
+.fbtn.on[data-f="perdido"],.fbtn.on[data-f2="perdido"]{background:#fef2f2;color:#b91c1c;border-color:#fca5a5}
+.fbtn.on[data-f="avistado"],.fbtn.on[data-f2="avistado"]{background:#fffbeb;color:#b45309;border-color:#fcd34d}
+.fbtn.on[data-f="encontrado"],.fbtn.on[data-f2="encontrado"]{background:#f0fdf4;color:#15803d;border-color:#86efac}
+.dot{width:7px;height:7px;border-radius:50%;display:inline-block}
+.dot.p{background:#ef4444}.dot.a{background:#f59e0b}.dot.e{background:#22c55e}
+
+.card-list{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.card{display:flex;gap:10px;padding:10px 12px;border-bottom:1px solid #f1f5f9;cursor:pointer;align-items:flex-start}
+.card.sel{background:var(--ind-pale)}
+.thumb{width:50px;height:50px;border-radius:8px;object-fit:cover;flex-shrink:0;background:#e2e8f0;display:flex;align-items:center;justify-content:center;font-size:22px}
+.ci{flex:1;min-width:0}
+.ctop{display:flex;align-items:center;gap:5px;margin-bottom:2px;flex-wrap:wrap}
+.badge{font-size:10px;padding:2px 7px;border-radius:10px;font-weight:600;text-transform:uppercase}
+.badge.perdido{background:#fef2f2;color:#b91c1c}
+.badge.avistado{background:#fffbeb;color:#b45309}
+.badge.encontrado{background:#f0fdf4;color:#15803d}
+.cname{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cdesc{font-size:12px;color:#64748b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cmeta{font-size:11px;color:var(--muted);margin-top:2px}
+.enc-btn{font-size:11px;margin-top:5px;padding:4px 10px;border:1px solid #22c55e;background:#fff;color:#15803d;border-radius:10px;cursor:pointer}
+.empty{display:flex;flex-direction:column;align-items:center;justify-content:center;color:#cbd5e1;gap:8px;font-size:13px;padding:40px;text-align:center}
+.empty span{font-size:40px}
+
+#lista-screen.active{display:flex;flex-direction:column}
+#nuevo-screen.active{display:flex;flex-direction:column}
+.form-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:16px;display:flex;flex-direction:column;gap:14px}
+.form-scroll h2{font-size:17px;font-weight:700}
+.field label{font-size:13px;font-weight:600;color:#475569;display:block;margin-bottom:5px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--border);border-radius:10px;font-size:14px;font-family:inherit;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:var(--ind);box-shadow:0 0 0 3px rgba(79,70,229,.1)}
+textarea{resize:vertical;min-height:80px}
+.mode-sel{display:flex;gap:8px}
+.mbtn{flex:1;padding:12px 6px;border:2px solid var(--border);border-radius:12px;background:#fff;cursor:pointer;text-align:center;font-size:13px;font-weight:600;line-height:1.4}
+.mbtn .mi{font-size:26px;display:block;margin-bottom:3px}
+.mbtn.active-p{border-color:#ef4444;background:#fef2f2;color:#b91c1c}
+.mbtn.active-a{border-color:#f59e0b;background:#fffbeb;color:#b45309}
+.photo-drop{border:2px dashed var(--border);border-radius:12px;padding:20px;text-align:center;cursor:pointer;color:var(--muted);font-size:13px;position:relative;transition:.2s}
+.photo-drop:hover{border-color:var(--ind);background:var(--ind-pale)}
+.photo-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+#photo-preview{max-width:100%;border-radius:8px;margin-top:10px;display:none;max-height:200px;object-fit:contain}
+.photo-status{font-size:12px;margin-top:6px;text-align:center;min-height:18px}
+.photo-status.ok{color:#15803d}.photo-status.err{color:#b91c1c}.photo-status.loading{color:var(--ind)}
+.hint{background:var(--ind-pale);border-left:3px solid var(--ind);border-radius:0 8px 8px 0;padding:8px 12px;font-size:12px;color:var(--ind2)}
+#mini-map{width:100%;height:200px;border-radius:10px;border:1px solid var(--border);margin-top:8px}
+.submit{width:100%;padding:14px;background:var(--ind);color:#fff;border:none;border-radius:12px;font-size:15px;font-weight:700;cursor:pointer}
+.submit:disabled{background:#a5b4fc;cursor:not-allowed}
+.note{font-size:11px;color:var(--muted);text-align:center}
+.note a{color:var(--ind)}
+
+/* ADMIN */
+#admin-screen.active{display:flex;flex-direction:column}
+.admin-scroll{flex:1;overflow-y:auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+.admin-scroll h2{font-size:17px;font-weight:700}
+#login-box{background:#fff;border-radius:12px;border:1px solid var(--border);padding:20px;display:flex;flex-direction:column;gap:12px}
+#login-box p{font-size:13px;color:var(--muted);text-align:center}
+.admin-card{background:#fff;border-radius:10px;border:1px solid var(--border);padding:12px;display:flex;align-items:center;gap:10px}
+.admin-card .ci{flex:1;min-width:0}
+.admin-del{padding:8px 14px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap}
+.admin-enc{padding:8px 14px;background:#f0fdf4;border:1px solid #86efac;color:#15803d;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer;white-space:nowrap;margin-right:6px}
+.admin-section{background:#fff;border-radius:12px;border:1px solid var(--border);padding:14px;display:flex;flex-direction:column;gap:10px}
+.admin-section h3{font-size:14px;font-weight:700;color:var(--ind2)}
+.admin-section input,.admin-section select{margin-bottom:0}
+.admin-row{display:flex;gap:8px}
+.admin-row input{flex:1}
+.btn-add{padding:10px;background:var(--ind-pale);border:1px solid var(--ind-light);color:var(--ind2);border-radius:10px;font-size:13px;font-weight:600;cursor:pointer;width:100%}
+.ally-del{padding:6px 10px;background:#fef2f2;border:1px solid #fca5a5;color:#b91c1c;border-radius:8px;font-size:12px;cursor:pointer;flex-shrink:0}
+
+/* RED DE APOYO */
+#red-screen.active{display:flex;flex-direction:column}
+.red-scroll{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px;display:flex;flex-direction:column;gap:14px}
+.red-scroll h2{font-size:17px;font-weight:700}
+.red-section-title{font-size:13px;font-weight:700;color:var(--ind2);text-transform:uppercase;letter-spacing:.05em;margin-top:4px;padding-bottom:4px;border-bottom:2px solid var(--ind-light)}
+.ally-card{background:#fff;border-radius:12px;border:1px solid var(--border);padding:12px;display:flex;gap:10px;align-items:flex-start}
+.ally-icon{width:44px;height:44px;border-radius:10px;background:var(--ind-pale);display:flex;align-items:center;justify-content:center;font-size:22px;flex-shrink:0}
+.ally-info{flex:1;min-width:0}
+.ally-name{font-size:14px;font-weight:700}
+.ally-type{font-size:11px;color:var(--muted);margin-bottom:3px}
+.ally-desc{font-size:12px;color:#555;margin-bottom:5px;line-height:1.5}
+.ally-btns{display:flex;gap:6px;flex-wrap:wrap}
+.ally-btn{display:inline-flex;align-items:center;gap:4px;padding:5px 10px;border-radius:20px;font-size:12px;font-weight:600;text-decoration:none;border:none;cursor:pointer}
+.ally-btn.tel{background:#f0fdf4;color:#15803d;border:1px solid #86efac}
+.ally-btn.wa{background:#f0fdf4;color:#15803d;border:1px solid #86efac}
+.ally-btn.fb{background:#eff6ff;color:#1d4ed8;border:1px solid #93c5fd}
+.emerg-card{background:#fef2f2;border-radius:12px;border:1px solid #fca5a5;padding:12px;display:flex;gap:10px;align-items:center}
+.emerg-icon{font-size:26px;flex-shrink:0}
+.emerg-info{flex:1}
+.emerg-name{font-size:13px;font-weight:700;color:#b91c1c}
+.emerg-desc{font-size:11px;color:#888;margin-bottom:4px}
+.emerg-btn{display:inline-flex;align-items:center;gap:4px;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:700;background:#b91c1c;color:#fff;text-decoration:none;border:none;cursor:pointer}
+.fb-banner{background:linear-gradient(135deg,#1877f2,#0a5dc2);border-radius:12px;padding:14px 16px;display:flex;align-items:center;gap:12px;text-decoration:none}
+.fb-banner span{color:#fff;font-size:13px;font-weight:600;line-height:1.4}
+.fb-banner small{display:block;font-size:11px;opacity:.8;font-weight:400}
+
+/* AVISO */
+#aviso-screen.active{display:flex;flex-direction:column}
+.aviso-scroll{flex:1;overflow-y:auto;padding:20px 16px}
+.aviso-scroll h2{font-size:18px;font-weight:700;margin-bottom:4px}
+.aviso-scroll h3{font-size:14px;font-weight:700;margin:18px 0 5px;color:var(--ind2)}
+.aviso-scroll p{font-size:13px;color:#444;line-height:1.7;margin-bottom:4px}
+.aviso-scroll ul{margin:6px 0 6px 18px;font-size:13px;color:#444;line-height:1.8}
+.warn-box{background:var(--ind-pale);border-left:3px solid var(--ind);border-radius:0 10px 10px 0;padding:12px 14px;margin:12px 0}
+.warn-box p{font-size:13px;line-height:1.6}
+.footer-note{margin-top:24px;padding:14px;background:#f1f5f9;border-radius:10px;font-size:12px;color:var(--muted);text-align:center;line-height:1.6}
+
+/* LIGHTBOX */
+#lightbox{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:99999;display:none;flex-direction:column;align-items:center;justify-content:center}
+#lightbox.open{display:flex}
+#lb-viewport{position:relative;flex:1;width:100%;overflow:hidden;display:flex;align-items:center;justify-content:center;touch-action:none}
+#lightbox img{border-radius:10px;object-fit:contain;box-shadow:0 8px 40px rgba(0,0,0,.6);max-width:100%;max-height:100%;transform-origin:center center;will-change:transform;user-select:none;-webkit-user-drag:none;cursor:grab}
+#lightbox img.dragging{cursor:grabbing}
+#lb-footer{padding:10px 16px 20px;text-align:center;flex-shrink:0}
+#lightbox-name{color:#fff;font-size:15px;font-weight:700}
+#lightbox-desc{color:#ccc;font-size:12px;margin-top:3px}
+#lb-hint{color:rgba(255,255,255,.4);font-size:11px;margin-top:6px}
+#lightbox-close{position:absolute;top:14px;right:14px;background:rgba(255,255,255,.15);border:none;color:#fff;font-size:22px;width:38px;height:38px;border-radius:50%;cursor:pointer;display:flex;align-items:center;justify-content:center;z-index:2}
+#lb-zoom-btns{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);display:flex;gap:10px;z-index:2}
+#lb-zoom-btns button{background:rgba(255,255,255,.18);border:none;color:#fff;font-size:20px;width:44px;height:44px;border-radius:50%;cursor:pointer;backdrop-filter:blur(4px)}
+.thumb-tap{cursor:zoom-in}
+
+.toast{position:fixed;bottom:80px;left:50%;transform:translateX(-50%) translateY(20px);background:#1e1b4b;color:#fff;padding:10px 20px;border-radius:20px;font-size:13px;white-space:nowrap;transition:.25s;z-index:9999;opacity:0;pointer-events:none}
+.toast.show{transform:translateX(-50%) translateY(0);opacity:1}
+.leaflet-popup-content{font-family:-apple-system,sans-serif;min-width:150px;max-width:220px}
+.pop-img{width:100%;border-radius:6px;margin-bottom:6px;max-height:110px;object-fit:cover}
+.pop-name{font-weight:700;font-size:14px;margin-bottom:2px}
+.pop-desc{font-size:12px;color:#555;margin-bottom:5px}
+.pop-meta{font-size:11px;color:#888;line-height:1.6}
+</style>
+</head>
+<body>
+<div id="root">
+
+<header>
+  <span style="font-size:28px">🐾</span>
+  <div><h1>Mascotas Extraviadas</h1><p>Tepic &amp; Xalisco, Nayarit</p></div>
+  <button onclick="load()" style="margin-left:auto;background:rgba(255,255,255,0.2);border:none;color:#fff;border-radius:20px;padding:6px 12px;font-size:12px;cursor:pointer">🔄 Actualizar</button>
+</header>
+
+<div id="content">
+
+  <!-- MAPA -->
+  <div class="screen active" id="map-screen">
+    <div id="map-top"><div id="map"></div></div>
+    <div id="map-bottom">
+      <div class="filters">
+        <button class="fbtn on" data-f="perdido" onclick="tf(this)"><span class="dot p"></span>Extraviado</button>
+        <button class="fbtn on" data-f="avistado" onclick="tf(this)"><span class="dot a"></span>Avistado</button>
+        <button class="fbtn on" data-f="encontrado" onclick="tf(this)"><span class="dot e"></span>Encontrado</button>
+      </div>
+      <div class="card-list" id="list1"></div>
+    </div>
+  </div>
+
+  <!-- LISTA -->
+  <div class="screen" id="lista-screen">
+    <div class="filters">
+      <button class="fbtn on" data-f2="perdido" onclick="tf2(this)"><span class="dot p"></span>Extraviado</button>
+      <button class="fbtn on" data-f2="avistado" onclick="tf2(this)"><span class="dot a"></span>Avistado</button>
+      <button class="fbtn on" data-f2="encontrado" onclick="tf2(this)"><span class="dot e"></span>Encontrado</button>
+    </div>
+    <div class="card-list" id="list2" style="flex:1"></div>
+  </div>
+
+  <!-- NUEVO REPORTE -->
+  <div class="screen" id="nuevo-screen">
+    <div class="form-scroll">
+      <h2>Nuevo reporte</h2>
+      <div class="field">
+        <label>¿Qué tipo de reporte es?</label>
+        <div class="mode-sel">
+          <button class="mbtn active-p" id="mb-p" onclick="setMode('perdido')"><span class="mi">🔴</span>Perdí a mi<br>mascota</button>
+          <button class="mbtn" id="mb-a" onclick="setMode('avistado')"><span class="mi">🟡</span>Vi una mascota<br>perdida</button>
+        </div>
+      </div>
+      <div class="field"><label>Nombre o apodo</label><input id="f-name" type="text" placeholder="Ej: Firulais, Pelusa…"/></div>
+      <div class="field"><label>Tipo de animal</label><select id="f-animal"><option>Perro</option><option>Gato</option><option>Ave</option><option>Otro</option></select></div>
+      <div class="field"><label>Descripción</label><textarea id="f-desc" placeholder="Color, tamaño, collar, señas particulares…"></textarea></div>
+      <div class="field">
+        <label>Foto de la mascota</label>
+        <div class="photo-drop" id="photo-drop">
+          <input type="file" accept="image/*" id="photo-input" onchange="handlePhoto(this)"/>
+          <span id="photo-drop-text">📷 Toca para subir foto</span>
+          <img id="photo-preview"/>
+        </div>
+        <p class="photo-status" id="photo-status"></p>
+      </div>
+      <div class="field">
+        <label>Ubicación exacta</label>
+        <div class="hint">📍 Toca directamente en el mapa para marcar el lugar exacto</div>
+        <div id="mini-map"></div>
+        <p id="f-coords" style="font-size:11px;color:var(--muted);margin-top:6px;text-align:center"></p>
+        <input id="f-loc" type="text" placeholder="O escribe la dirección aquí…" style="margin-top:8px"/>
+      </div>
+      <div class="field"><label>Tu nombre</label><input id="f-con" type="text" placeholder="¿Cómo te llamamos?"/></div>
+      <div class="field"><label>Teléfono / WhatsApp</label><input id="f-tel" type="tel" placeholder="311 000 0000"/></div>
+      <div class="field" id="f-rew-wrap"><label>Recompensa (opcional)</label><input id="f-rew" type="text" placeholder="Ej: $500 pesos"/></div>
+      <button class="submit" id="submit-btn" onclick="submitReport()">✅ Publicar reporte</button>
+      <p class="note">Al publicar aceptas las <a href="#" onclick="goTab('aviso-screen');return false">políticas de privacidad</a></p>
+    </div>
+  </div>
+
+  <!-- ADMIN -->
+  <div class="screen" id="admin-screen">
+    <div class="admin-scroll">
+      <h2>⚙️ Panel de administrador</h2>
+      <div id="login-box">
+        <p>🔐 Ingresa tu contraseña para administrar los reportes</p>
+        <input type="password" id="admin-pass" placeholder="Contraseña…" onkeydown="if(event.key==='Enter')checkPass()"/>
+        <button class="submit" onclick="checkPass()">Entrar</button>
+      </div>
+      <div id="admin-panel" style="display:none;flex-direction:column;gap:14px">
+        <!-- Reportes -->
+        <div class="admin-section">
+          <h3>📋 Reportes de mascotas</h3>
+          <p style="font-size:12px;color:var(--muted)">Toca ✅ para marcar como encontrado o 🗑️ para eliminar.</p>
+          <div id="admin-list"></div>
+        </div>
+        <!-- Aliados -->
+        <div class="admin-section">
+          <h3>🤝 Agregar aliado / contacto</h3>
+          <select id="a-tipo">
+            <option value="vet">🏥 Médico Veterinario</option>
+            <option value="rescatista">🦺 Rescatista</option>
+            <option value="negocio">🛒 Negocio amigo</option>
+            <option value="autoridad">🚨 Autoridad / Emergencia</option>
+          </select>
+          <input id="a-nombre" type="text" placeholder="Nombre o razón social"/>
+          <input id="a-desc" type="text" placeholder="Descripción breve (opcional)"/>
+          <div class="admin-row">
+            <input id="a-tel" type="tel" placeholder="Teléfono"/>
+            <input id="a-wa" type="tel" placeholder="WhatsApp (si tiene)"/>
+          </div>
+          <input id="a-fb" type="text" placeholder="Link de Facebook (opcional)"/>
+          <button class="btn-add" onclick="addAlly()">➕ Agregar al directorio</button>
+        </div>
+        <!-- Lista de aliados -->
+        <div class="admin-section">
+          <h3>📋 Directorio actual</h3>
+          <div id="admin-ally-list"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RED DE APOYO -->
+  <div class="screen" id="red-screen">
+    <div class="red-scroll">
+      <h2>🤝 Red de Apoyo</h2>
+      <p style="font-size:13px;color:var(--muted);line-height:1.6">Profesionales, rescatistas y negocios que apoyan el bienestar animal en Tepic y Xalisco. ¡Gracias por su labor! 💙</p>
+
+      <!-- Banner Facebook -->
+      <a class="fb-banner" href="https://www.facebook.com/profile.php?id=61589763331126&locale=es_LA" target="_blank">
+        <span style="font-size:28px">👥</span>
+        <span>Únete a nuestra comunidad en Facebook<small>Comparte reportes y ayuda a reunir más mascotas</small></span>
+        <span style="font-size:20px;margin-left:auto">→</span>
+      </a>
+
+      <!-- Emergencias -->
+      <div class="red-section-title">🚨 Emergencias y Autoridades</div>
+      <div id="red-autoridades"></div>
+
+      <!-- Vets -->
+      <div class="red-section-title">🏥 Médicos Veterinarios</div>
+      <div id="red-vets"></div>
+
+      <!-- Rescatistas -->
+      <div class="red-section-title">🦺 Rescatistas</div>
+      <div id="red-rescatistas"></div>
+
+      <!-- Negocios -->
+      <div class="red-section-title">🛒 Negocios Amigos</div>
+      <div id="red-negocios"></div>
+
+      <p style="font-size:11px;color:var(--muted);text-align:center;padding:8px 0">¿Quieres aparecer aquí? Contáctanos en Facebook 💙</p>
+    </div>
+  </div>
+
+  <!-- AVISO -->
+  <div class="screen" id="aviso-screen">
+    <div class="aviso-scroll">
+      <p style="font-size:11px;color:var(--muted);margin-bottom:2px">Última actualización: mayo de 2026</p>
+      <h2>Políticas de uso y privacidad</h2>
+      <p style="color:var(--muted);font-size:12px;margin-bottom:8px">Mascotas Extraviadas — Tepic &amp; Xalisco</p>
+
+      <h3>1. Propósito</h3>
+      <p>Herramienta comunitaria sin fines de lucro para facilitar la búsqueda y reunificación de mascotas extraviadas en Tepic y Xalisco, Nayarit.</p>
+
+      <h3>2. Información que publicas</h3>
+      <p>Al crear un reporte puedes proporcionar nombre, teléfono, fotografías y ubicación. <strong>Esta información es pública y visible para cualquier persona que use la app.</strong></p>
+      <div class="warn-box"><p><strong>⚠️ Responsabilidad del usuario</strong><br/>La exposición de datos personales es <strong>responsabilidad exclusiva de cada usuario</strong>. Al publicar aceptas de forma consciente que dicha información será visible públicamente. Comparte solo lo estrictamente necesario.</p></div>
+
+      <h3>3. Fotografías</h3>
+      <p>Las imágenes son de tu exclusiva autoría y responsabilidad. Al subirlas declaras tener el derecho de publicarlas. Las fotos se alojan en ImgBB.</p>
+
+      <h3>4. Almacenamiento</h3>
+      <p>Los reportes se almacenan en una base de datos en línea para que toda la comunidad pueda verlos. No se comparten con terceros ni se usan con fines distintos al funcionamiento de la app.</p>
+
+      <h3>5. Uso aceptable</h3>
+      <p>Queda estrictamente <strong>prohibido</strong>:</p>
+      <ul>
+        <li>Publicar información falsa o fraudulenta</li>
+        <li>Suplantar la identidad de otras personas</li>
+        <li>Difundir contenido ofensivo, engañoso o dañino</li>
+        <li>Usar la plataforma con fines comerciales no autorizados</li>
+        <li>Utilizar la app para acosar, amenazar o perjudicar a terceros</li>
+      </ul>
+
+      <h3>6. Seguridad</h3>
+      <p>La app no verifica la veracidad de los reportes. Actúa con precaución al contactar desconocidos y concertar encuentros en lugares públicos.</p>
+
+      <h3>7. Menores de edad</h3>
+      <p>El uso por menores de edad debe ser supervisado por un adulto, especialmente al compartir datos de contacto.</p>
+
+      <h3>8. Independencia e imparcialidad</h3>
+      <p>Esta aplicación es de carácter estrictamente comunitario y <strong>no guarda ninguna relación</strong> con partidos políticos, candidatos, instituciones gubernamentales, empresas, negocios, asociaciones civiles ni grupos religiosos o cultos de ningún tipo. Queda expresamente <strong>prohibido</strong> su uso para:</p>
+      <ul>
+        <li>Promover o difundir mensajes de cualquier partido político o candidato</li>
+        <li>Representar o hacer publicidad de instituciones, organizaciones o negocios</li>
+        <li>Realizar actividades de proselitismo, propaganda o mercadotecnia</li>
+        <li>Cualquier fin distinto al de apoyar a la comunidad en la búsqueda de mascotas extraviadas</li>
+      </ul>
+      <div class="warn-box"><p><strong>🐾 Esta app es para la comunidad</strong><br/>Fue creada por y para los vecinos de Tepic y Xalisco. Su único propósito es el bienestar animal y la ayuda mutua entre ciudadanos.</p></div>
+
+      <h3>9. Comunidad en Facebook</h3>
+      <p>Contamos con una página de Facebook como canal adicional de difusión comunitaria:</p>
+      <a href="https://www.facebook.com/profile.php?id=61589763331126&locale=es_LA" target="_blank" style="display:inline-block;margin-top:6px;color:var(--ind);font-size:13px;font-weight:600;word-break:break-all">👥 facebook.com — Mascotas Extraviadas Tepic</a>
+
+      <h3>10. Modificaciones</h3>
+      <p>Estas políticas pueden actualizarse. El uso continuo de la app implica la aceptación de la versión vigente.</p>
+
+      <div class="footer-note">Al usar esta aplicación aceptas estas políticas.<br/>Mascotas Extraviadas — Tepic &amp; Xalisco · 2026</div>
+    </div>
+  </div>
+
+</div>
+
+<nav>
+  <button class="active" onclick="goTab('map-screen')"><span class="ico">🗺️</span>Mapa</button>
+  <button onclick="goTab('lista-screen')"><span class="ico">📋</span>Reportes</button>
+  <button onclick="goTab('nuevo-screen')"><span class="ico">➕</span>Reportar</button>
+  <button onclick="goTab('red-screen')"><span class="ico">🤝</span>Red</button>
+  <button onclick="goTab('admin-screen')"><span class="ico">⚙️</span>Admin</button>
+  <button onclick="goTab('aviso-screen')"><span class="ico">📄</span>Aviso</button>
+</nav>
+</div>
+
+<!-- LIGHTBOX -->
+<div id="lightbox">
+  <button id="lightbox-close" onclick="closeLightbox()">✕</button>
+  <div id="lb-viewport">
+    <img id="lightbox-img" src="" alt=""/>
+    <div id="lb-zoom-btns">
+      <button onclick="lbZoom(-0.4)">−</button>
+      <button onclick="lbZoomReset()">⊙</button>
+      <button onclick="lbZoom(0.4)">+</button>
+    </div>
+  </div>
+  <div id="lb-footer">
+    <div id="lightbox-name"></div>
+    <div id="lightbox-desc"></div>
+    <div id="lb-hint">Pellizca · Rueda · Arrastra · Doble toque</div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const TEPIC=[21.5061,-104.8951];
+const PASS='LuciaFernanda666';
+const BIN_ID='6a06c0f8adc21f119aa24bae';
+const API_KEY='$2a$10$iZIdQYorQHrX4aNrNBAnY.t/moCpX9Esm0pyeZtSv761CDIE66T/W';
+const API_URL='https://api.jsonbin.io/v3/b/'+BIN_ID;
+const IMGBB_KEY='7e2b3c56d8c2acde39992f77a7c53d04';
+
+let reports=[],allies=[],markers=[],map,miniMap,miniMarker,mapReady=false,adminOk=false;
+let af1=new Set(['perdido','avistado','encontrado']);
+let af2=new Set(['perdido','avistado','encontrado']);
+let mode='perdido',pickedLat=null,pickedLng=null;
+let uploadedImgUrl=null,isUploading=false;
+
+const ICONS={
+  perdido:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34"><path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 21 13 21S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="#ef4444"/><circle cx="13" cy="13" r="5.5" fill="#fff"/></svg>',
+  avistado:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34"><path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 21 13 21S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="#f59e0b"/><circle cx="13" cy="13" r="5.5" fill="#fff"/></svg>',
+  encontrado:'<svg xmlns="http://www.w3.org/2000/svg" width="26" height="34" viewBox="0 0 26 34"><path d="M13 0C5.82 0 0 5.82 0 13c0 9.75 13 21 13 21S26 22.75 26 13C26 5.82 20.18 0 13 0z" fill="#22c55e"/><circle cx="13" cy="13" r="5.5" fill="#fff"/></svg>'
+};
+const LABEL={perdido:'Extraviado',avistado:'Avistado',encontrado:'Encontrado'};
+const EMO={Perro:'🐕',Gato:'🐈',Ave:'🦜',Otro:'🐾'};
+const ALLY_ICO={vet:'🏥',rescatista:'🦺',negocio:'🛒',autoridad:'🚨'};
+const ALLY_LABEL={vet:'Médico Veterinario',rescatista:'Rescatista',negocio:'Negocio amigo',autoridad:'Autoridad / Emergencia'};
+
+// ALIADOS EJEMPLO (se reemplazarán con los reales)
+const DEFAULT_ALLIES=[
+  {id:1,tipo:'autoridad',nombre:'Protección Animal Municipal Tepic',desc:'Atención a maltrato y abandono animal',tel:'311-000-0001',wa:'',fb:''},
+  {id:2,tipo:'autoridad',nombre:'SAPAO Nayarit',desc:'Servicio de Atención y Protección Animal',tel:'311-000-0002',wa:'',fb:''},
+  {id:3,tipo:'vet',nombre:'Dr. Juan Pérez — Clínica Ejemplo',desc:'Consulta general, urgencias y cirugía',tel:'311-100-0001',wa:'3111000001',fb:''},
+  {id:4,tipo:'rescatista',nombre:'Ana García — Rescatista independiente',desc:'Rescate, rehabilitación y adopciones',tel:'311-200-0001',wa:'3112000001',fb:'https://facebook.com'},
+  {id:5,tipo:'negocio',nombre:'Pet Shop Ejemplo',desc:'Alimento, accesorios y grooming',tel:'311-300-0001',wa:'',fb:''}
+];
+
+function mkIcon(t){return L.divIcon({html:ICONS[t],className:'',iconSize:[26,34],iconAnchor:[13,34],popupAnchor:[0,-36]});}
+
+// ── IMGBB ────────────────────────────────────────────────────────
+async function uploadPhoto(file){
+  const s=document.getElementById('photo-status');
+  s.textContent='⏳ Subiendo foto…';s.className='photo-status loading';
+  try{
+    const b64=await resizeImage(file,1200);
+    const fd=new FormData();
+    fd.append('key',IMGBB_KEY);
+    fd.append('image',b64.split(',')[1]);
+    const res=await fetch('https://api.imgbb.com/1/upload',{method:'POST',body:fd});
+    const d=await res.json();
+    if(d.success){s.textContent='✅ Foto subida';s.className='photo-status ok';return d.data.url;}
+    throw new Error(d.error?.message||'Error');
+  }catch(e){s.textContent='⚠️ No se pudo subir: '+e.message;s.className='photo-status err';return null;}
+}
+function resizeImage(file,maxPx){
+  return new Promise((res,rej)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      URL.revokeObjectURL(url);
+      let w=img.width,h=img.height;
+      if(w>maxPx||h>maxPx){if(w>h){h=Math.round(h*maxPx/w);w=maxPx;}else{w=Math.round(w*maxPx/h);h=maxPx;}}
+      const c=document.createElement('canvas');c.width=w;c.height=h;
+      c.getContext('2d').drawImage(img,0,0,w,h);
+      res(c.toDataURL('image/jpeg',.82));
+    };
+    img.onerror=()=>rej(new Error('No se pudo leer la imagen'));
+    img.src=url;
+  });
+}
+async function handlePhoto(inp){
+  const file=inp.files[0];if(!file)return;
+  const preview=document.getElementById('photo-preview');
+  preview.src=URL.createObjectURL(file);preview.style.display='block';
+  document.getElementById('photo-drop-text').textContent='📷 '+file.name;
+  uploadedImgUrl=null;isUploading=true;
+  document.getElementById('submit-btn').disabled=true;
+  uploadedImgUrl=await uploadPhoto(file);
+  isUploading=false;document.getElementById('submit-btn').disabled=false;
+  if(!uploadedImgUrl) toast('⚠️ Se publicará sin foto');
+}
+
+// ── MAPA ─────────────────────────────────────────────────────────
+function initMap(){
+  map=L.map('map',{zoomControl:true}).setView(TEPIC,13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(map);
+  mapReady=true;
+  miniMap=L.map('mini-map',{zoomControl:true}).setView(TEPIC,13);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'© OpenStreetMap',maxZoom:19}).addTo(miniMap);
+  miniMap.on('click',e=>{
+    pickedLat=e.latlng.lat;pickedLng=e.latlng.lng;
+    if(miniMarker)miniMarker.remove();
+    miniMarker=L.marker([pickedLat,pickedLng],{icon:mkIcon(mode)}).addTo(miniMap);
+    document.getElementById('f-coords').textContent='📍 '+pickedLat.toFixed(5)+', '+pickedLng.toFixed(5);
+    toast('📍 Ubicación seleccionada');
+  });
+  load();
+  setTimeout(()=>{map.invalidateSize();miniMap.invalidateSize();},200);
+  setTimeout(()=>{map.invalidateSize();miniMap.invalidateSize();},600);
+}
+
+// ── DATOS ─────────────────────────────────────────────────────────
+async function load(){
+  try{
+    const res=await fetch('https://api.jsonbin.io/v3/b/'+BIN_ID+'/latest');
+    const data=await res.json();
+    reports=data.record?.reportes||[];
+    allies=data.record?.allies||(DEFAULT_ALLIES);
+  }catch(e){reports=[];allies=DEFAULT_ALLIES;toast('⚠️ Error al conectar');}
+  renderAll();
+}
+async function save(){
+  try{
+    await fetch(API_URL,{method:'PUT',
+      headers:{'Content-Type':'application/json','X-Master-Key':API_KEY},
+      body:JSON.stringify({reportes:reports,allies:allies})
+    });
+  }catch(e){toast('⚠️ Error al guardar');}
+}
+
+// ── RENDER ────────────────────────────────────────────────────────
+function renderAll(){
+  renderMarkers();renderList('list1',af1);renderList('list2',af2);
+  renderRed();if(adminOk)renderAdmin();
+}
+function renderMarkers(){
+  markers.forEach(m=>m.remove());markers=[];
+  reports.filter(r=>af1.has(r.tipo)&&r.lat&&r.lng).forEach(r=>{
+    const m=L.marker([r.lat,r.lng],{icon:mkIcon(r.tipo)}).addTo(map);
+    m.bindPopup(popup(r));m.on('click',()=>hlCard(r.id));markers.push(m);
+  });
+}
+function popup(r){
+  const safe=s=>(s||'').replace(/'/g,'').slice(0,80);
+  const img=r.img?'<img src="'+r.img+'" class="pop-img" style="cursor:zoom-in" onclick="openLightbox(\''+r.img+'\',\''+safe(r.nombre||r.animal)+'\',\''+safe(r.desc)+'\')"/>':"";
+  const bc={perdido:'#fef2f2',avistado:'#fffbeb',encontrado:'#f0fdf4'};
+  const tc={perdido:'#b91c1c',avistado:'#b45309',encontrado:'#15803d'};
+  return '<div>'+img+'<span style="display:inline-block;font-size:10px;padding:2px 8px;border-radius:10px;font-weight:700;background:'+bc[r.tipo]+';color:'+tc[r.tipo]+';text-transform:uppercase;margin-bottom:5px">'+LABEL[r.tipo]+'</span><div class="pop-name">'+(r.nombre||r.animal)+'</div><div class="pop-desc">'+r.desc+'</div><div class="pop-meta">📍 '+(r.loc||'')+'<br>📞 '+(r.tel||'')+(r.recompensa?'<br>🎁 '+r.recompensa:'')+'</div></div>';
+}
+function renderList(id,filters){
+  const el=document.getElementById(id);
+  const list=reports.filter(r=>filters.has(r.tipo));
+  if(!list.length){el.innerHTML='<div class="empty"><span>🐾</span><p>Sin reportes</p></div>';return;}
+  el.innerHTML=list.map(r=>cardHTML(r)).join('');
+}
+function cardHTML(r){
+  const safe=s=>(s||'').replace(/'/g,'').slice(0,80);
+  const thumb=r.img
+    ?'<img class="thumb thumb-tap" src="'+r.img+'" onclick="event.stopPropagation();openLightbox(\''+r.img+'\',\''+safe(r.nombre||r.animal)+'\',\''+safe(r.desc)+'\')"/>'
+    :"<div class='thumb'>"+(EMO[r.animal]||'🐾')+"</div>";
+  const enc=''; // Solo admin puede marcar como encontrado
+  return '<div class="card" id="c'+r.id+'" onclick="focusMap('+r.id+')">'+thumb+'<div class="ci"><div class="ctop"><span class="badge '+r.tipo+'">'+LABEL[r.tipo]+'</span><span style="font-size:10px;color:var(--muted)">'+(r.fecha||'')+'</span></div><div class="cname">'+(r.nombre||r.animal)+'</div><div class="cdesc">'+r.desc+'</div><div class="cmeta">📍 '+(r.loc||'Sin ubicación')+'&nbsp;📞 '+(r.tel||'')+'</div>'+(r.recompensa?'<div class="cmeta">🎁 '+r.recompensa+'</div>':'')+enc+'</div></div>';
+}
+
+// ── RED DE APOYO ──────────────────────────────────────────────────
+function renderRed(){
+  const types=['autoridad','vet','rescatista','negocio'];
+  const ids=['red-autoridades','red-vets','red-rescatistas','red-negocios'];
+  types.forEach((t,i)=>{
+    const el=document.getElementById(ids[i]);
+    const list=allies.filter(a=>a.tipo===t);
+    if(!list.length){el.innerHTML='<p style="font-size:12px;color:#cbd5e1;padding:8px 0">Sin contactos registrados aún</p>';return;}
+    el.innerHTML=list.map(a=>allyCardHTML(a)).join('');
+  });
+}
+function allyCardHTML(a){
+  const btns=[];
+  if(a.tel) btns.push('<a class="ally-btn tel" href="tel:'+a.tel+'">📞 '+a.tel+'</a>');
+  if(a.wa) btns.push('<a class="ally-btn wa" href="https://wa.me/52'+a.wa.replace(/\D/g,'')+'" target="_blank">💬 WhatsApp</a>');
+  if(a.fb) btns.push('<a class="ally-btn fb" href="'+a.fb+'" target="_blank">👥 Facebook</a>');
+  const isEmerg=a.tipo==='autoridad';
+  if(isEmerg) return '<div class="emerg-card"><div class="emerg-icon">🚨</div><div class="emerg-info"><div class="emerg-name">'+a.nombre+'</div><div class="emerg-desc">'+(a.desc||'')+'</div><div style="display:flex;gap:6px;flex-wrap:wrap">'+(a.tel?'<a class="emerg-btn" href="tel:'+a.tel+'">📞 Llamar</a>':'')+(a.wa?'<a class="emerg-btn" style="background:#15803d" href="https://wa.me/52'+a.wa.replace(/\D/g,'')+'" target="_blank">💬 WA</a>':'')+'</div></div></div>';
+  return '<div class="ally-card"><div class="ally-icon">'+ALLY_ICO[a.tipo]+'</div><div class="ally-info"><div class="ally-name">'+a.nombre+'</div><div class="ally-type">'+ALLY_LABEL[a.tipo]+'</div>'+(a.desc?'<div class="ally-desc">'+a.desc+'</div>':'')+'<div class="ally-btns">'+btns.join('')+'</div></div></div>';
+}
+
+function renderAdmin(){
+  // Reportes
+  const el=document.getElementById('admin-list');
+  if(!reports.length){el.innerHTML='<div class="empty"><span>🐾</span><p>No hay reportes</p></div>';}
+  else el.innerHTML=reports.map(r=>{
+    const enc=r.tipo!=='encontrado'?'<button class="admin-enc" onclick="markFound(event,'+r.id+')">✅ Encontrado</button>':'';
+    return '<div class="admin-card"><div class="ci"><div class="ctop"><span class="badge '+r.tipo+'">'+LABEL[r.tipo]+'</span></div><div class="cname">'+(r.nombre||r.animal)+'</div><div class="cmeta">📍 '+(r.loc||'Sin ubicación')+'</div><div class="cmeta">📅 '+(r.fecha||'')+'</div></div><div style="display:flex;flex-direction:column;gap:4px">'+enc+'<button class="admin-del" onclick="deleteReport('+r.id+')">🗑️ Eliminar</button></div></div>';
+  }).join('');
+  // Aliados
+  const al=document.getElementById('admin-ally-list');
+  if(!allies.length){al.innerHTML='<p style="font-size:12px;color:var(--muted)">No hay aliados registrados</p>';return;}
+  al.innerHTML=allies.map(a=>'<div style="display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid #f1f5f9"><div style="flex:1;min-width:0"><div style="font-size:13px;font-weight:600">'+ALLY_ICO[a.tipo]+' '+a.nombre+'</div><div style="font-size:11px;color:var(--muted)">'+ALLY_LABEL[a.tipo]+(a.tel?' · '+a.tel:'')+'</div></div><button class="ally-del" onclick="deleteAlly('+a.id+')">🗑️</button></div>').join('');
+}
+
+function addAlly(){
+  const nombre=document.getElementById('a-nombre').value.trim();
+  if(!nombre){toast('⚠️ Escribe el nombre');return;}
+  const a={
+    id:Date.now(),
+    tipo:document.getElementById('a-tipo').value,
+    nombre,
+    desc:document.getElementById('a-desc').value.trim(),
+    tel:document.getElementById('a-tel').value.trim(),
+    wa:document.getElementById('a-wa').value.trim(),
+    fb:document.getElementById('a-fb').value.trim()
+  };
+  allies.push(a);save();renderAll();
+  ['a-nombre','a-desc','a-tel','a-wa','a-fb'].forEach(i=>document.getElementById(i).value='');
+  toast('✅ Aliado agregado');
+}
+function deleteAlly(id){
+  if(!confirm('¿Eliminar este contacto?'))return;
+  allies=allies.filter(a=>a.id!==id);save();renderAll();toast('🗑️ Eliminado');
+}
+
+// ── LIGHTBOX ──────────────────────────────────────────────────────
+let lbScale=1,lbX=0,lbY=0,lbDrag=false,lbDx=0,lbDy=0,lbPinchDist=null;
+function lbApply(anim){
+  const img=document.getElementById('lightbox-img');
+  img.style.transition=anim?'transform .2s':'none';
+  img.style.transform=`translate(${lbX}px,${lbY}px) scale(${lbScale})`;
+}
+function lbZoom(delta,cx,cy){
+  const prev=lbScale;
+  lbScale=Math.min(Math.max(lbScale+delta,1),6);
+  if(cx!=null){
+    const vp=document.getElementById('lb-viewport');
+    const r=vp.getBoundingClientRect();
+    lbX+=(cx-r.left-r.width/2)*(1-lbScale/prev);
+    lbY+=(cy-r.top-r.height/2)*(1-lbScale/prev);
+  }
+  if(lbScale===1){lbX=0;lbY=0;}
+  lbApply(true);
+}
+function lbZoomReset(){lbScale=1;lbX=0;lbY=0;lbApply(true);}
+function openLightbox(img,nombre,desc){
+  lbScale=1;lbX=0;lbY=0;
+  document.getElementById('lightbox-img').src=img;
+  document.getElementById('lightbox-img').style.transform='';
+  document.getElementById('lightbox-name').textContent=nombre||'';
+  document.getElementById('lightbox-desc').textContent=desc||'';
+  document.getElementById('lightbox').classList.add('open');
+  initLbEvents();
+}
+function closeLightbox(){document.getElementById('lightbox').classList.remove('open');removeLbEvents();}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeLightbox();});
+function initLbEvents(){
+  const img=document.getElementById('lightbox-img');
+  const vp=document.getElementById('lb-viewport');
+  vp._wheel=e=>{e.preventDefault();lbZoom(e.deltaY<0?.3:-.3,e.clientX,e.clientY);};
+  vp.addEventListener('wheel',vp._wheel,{passive:false});
+  img._mdown=e=>{if(lbScale<=1)return;lbDrag=true;lbDx=e.clientX-lbX;lbDy=e.clientY-lbY;img.classList.add('dragging');e.preventDefault();};
+  img._mmove=e=>{if(!lbDrag)return;lbX=e.clientX-lbDx;lbY=e.clientY-lbDy;lbApply(false);};
+  img._mup=()=>{lbDrag=false;img.classList.remove('dragging');};
+  img.addEventListener('mousedown',img._mdown);
+  window.addEventListener('mousemove',img._mmove);
+  window.addEventListener('mouseup',img._mup);
+  img._dbl=e=>{if(lbScale>1)lbZoomReset();else lbZoom(2,e.clientX,e.clientY);};
+  img.addEventListener('dblclick',img._dbl);
+  vp._tstart=e=>{
+    if(e.touches.length===2){lbPinchDist=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);lbDrag=false;}
+    else if(e.touches.length===1&&lbScale>1){lbDrag=true;lbDx=e.touches[0].clientX-lbX;lbDy=e.touches[0].clientY-lbY;}
+  };
+  vp._tmove=e=>{
+    e.preventDefault();
+    if(e.touches.length===2&&lbPinchDist!=null){
+      const d=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);
+      const cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;
+      lbZoom((d-lbPinchDist)*.012,cx,cy);lbPinchDist=d;
+    }else if(e.touches.length===1&&lbDrag){lbX=e.touches[0].clientX-lbDx;lbY=e.touches[0].clientY-lbDy;lbApply(false);}
+  };
+  vp._tend=e=>{if(e.touches.length<2)lbPinchDist=null;if(e.touches.length===0)lbDrag=false;};
+  vp.addEventListener('touchstart',vp._tstart,{passive:true});
+  vp.addEventListener('touchmove',vp._tmove,{passive:false});
+  vp.addEventListener('touchend',vp._tend);
+  vp._bgclick=e=>{if(e.target===vp)closeLightbox();};
+  vp.addEventListener('click',vp._bgclick);
+}
+function removeLbEvents(){
+  const img=document.getElementById('lightbox-img');
+  const vp=document.getElementById('lb-viewport');
+  if(vp._wheel)vp.removeEventListener('wheel',vp._wheel);
+  if(img._mdown)img.removeEventListener('mousedown',img._mdown);
+  if(img._mmove)window.removeEventListener('mousemove',img._mmove);
+  if(img._mup)window.removeEventListener('mouseup',img._mup);
+  if(img._dbl)img.removeEventListener('dblclick',img._dbl);
+  if(vp._tstart)vp.removeEventListener('touchstart',vp._tstart);
+  if(vp._tmove)vp.removeEventListener('touchmove',vp._tmove);
+  if(vp._tend)vp.removeEventListener('touchend',vp._tend);
+  if(vp._bgclick)vp.removeEventListener('click',vp._bgclick);
+}
+
+// ── ACCIONES ──────────────────────────────────────────────────────
+function checkPass(){
+  const v=document.getElementById('admin-pass').value;
+  if(v===PASS){
+    adminOk=true;
+    document.getElementById('login-box').style.display='none';
+    document.getElementById('admin-panel').style.display='flex';
+    renderAdmin();toast('✅ Bienvenida, administradora');
+  }else{toast('❌ Contraseña incorrecta');document.getElementById('admin-pass').value='';}
+}
+function deleteReport(id){
+  if(!confirm('¿Eliminar este reporte?'))return;
+  reports=reports.filter(r=>r.id!==id);save();renderAll();toast('🗑️ Reporte eliminado');
+}
+function focusMap(id){
+  const r=reports.find(x=>x.id===id);if(!r)return;
+  goTab('map-screen');
+  if(r.lat&&r.lng)setTimeout(()=>{map.invalidateSize();map.setView([r.lat,r.lng],16);},150);
+  hlCard(id);
+}
+function hlCard(id){
+  document.querySelectorAll('.card').forEach(c=>c.classList.remove('sel'));
+  const el=document.getElementById('c'+id);
+  if(el){el.classList.add('sel');el.scrollIntoView({behavior:'smooth',block:'nearest'});}
+}
+function tf(btn){const f=btn.dataset.f;af1.has(f)?af1.delete(f):af1.add(f);btn.classList.toggle('on');renderMarkers();renderList('list1',af1);}
+function tf2(btn){const f=btn.dataset.f2;af2.has(f)?af2.delete(f):af2.add(f);btn.classList.toggle('on');renderList('list2',af2);}
+function setMode(m){
+  mode=m;
+  document.getElementById('mb-p').className='mbtn'+(m==='perdido'?' active-p':'');
+  document.getElementById('mb-a').className='mbtn'+(m==='avistado'?' active-a':'');
+  document.getElementById('f-rew-wrap').style.display=m==='perdido'?'block':'none';
+  if(miniMarker){miniMarker.remove();miniMarker=null;}
+  pickedLat=null;pickedLng=null;document.getElementById('f-coords').textContent='';
+}
+async function submitReport(){
+  if(isUploading){toast('⏳ Espera, la foto se está subiendo…');return;}
+  const desc=document.getElementById('f-desc').value.trim();
+  const con=document.getElementById('f-con').value.trim();
+  if(!desc){toast('⚠️ Agrega una descripción');return;}
+  if(!con){toast('⚠️ Agrega tu nombre');return;}
+  const btn=document.getElementById('submit-btn');btn.disabled=true;
+  toast('⏳ Publicando reporte…');
+  const r={
+    id:Date.now(),tipo:mode,
+    nombre:document.getElementById('f-name').value.trim()||'Sin nombre',
+    animal:document.getElementById('f-animal').value,
+    desc,img:uploadedImgUrl||null,lat:pickedLat,lng:pickedLng,
+    loc:document.getElementById('f-loc').value.trim()||(pickedLat?pickedLat.toFixed(4)+', '+pickedLng.toFixed(4):'Sin ubicación'),
+    contacto:con,tel:document.getElementById('f-tel').value.trim(),
+    recompensa:document.getElementById('f-rew').value.trim(),
+    fecha:new Date().toISOString().slice(0,10)
+  };
+  reports.unshift(r);await save();renderAll();resetForm();
+  btn.disabled=false;toast('✅ Reporte publicado');
+  goTab('map-screen');
+  if(r.lat&&r.lng)setTimeout(()=>{map.invalidateSize();map.setView([r.lat,r.lng],15);},150);
+}
+function resetForm(){
+  ['f-name','f-desc','f-loc','f-con','f-tel','f-rew'].forEach(i=>document.getElementById(i).value='');
+  document.getElementById('f-animal').selectedIndex=0;
+  const p=document.getElementById('photo-preview');p.src='';p.style.display='none';
+  document.getElementById('photo-drop-text').textContent='📷 Toca para subir foto';
+  document.getElementById('photo-status').textContent='';document.getElementById('photo-status').className='photo-status';
+  document.getElementById('f-coords').textContent='';document.getElementById('photo-input').value='';
+  if(miniMarker){miniMarker.remove();miniMarker=null;}
+  uploadedImgUrl=null;pickedLat=null;pickedLng=null;isUploading=false;
+}
+function markFound(e,id){
+  e.stopPropagation();
+  const r=reports.find(x=>x.id===id);
+  if(r){r.tipo='encontrado';save();renderAll();toast('🎉 ¡Marcado como encontrado!');}
+}
+function goTab(screenId){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+  const tabs=['map-screen','lista-screen','nuevo-screen','red-screen','admin-screen','aviso-screen'];
+  document.querySelectorAll('nav button').forEach((b,i)=>b.classList.toggle('active',tabs[i]===screenId));
+  if(screenId==='map-screen'&&mapReady)setTimeout(()=>map.invalidateSize(),150);
+  if(screenId==='nuevo-screen'&&miniMap)setTimeout(()=>miniMap.invalidateSize(),150);
+  if(screenId==='admin-screen'&&adminOk)renderAdmin();
+}
+function toast(msg){
+  const t=document.getElementById('toast');
+  t.textContent=msg;t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),2800);
+}
+window.addEventListener('load',()=>{
+  const s=document.createElement('script');
+  s.src='https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js';
+  s.onload=initMap;document.head.appendChild(s);
+});
+</script>
+</body>
+</html>
